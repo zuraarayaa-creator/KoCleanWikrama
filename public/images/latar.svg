@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <defs>
+    <pattern id="eco-waste-pattern" width="240" height="240" patternUnits="userSpaceOnUse">
+      <rect width="240" height="240" fill="#F4FBF7" />
+
+      <g transform="translate(36, 36)" fill="none" stroke="#2E7D5B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.16">
+        <path d="M14 8 L19 2 L24 8" />
+        <path d="M19 2 L29 19 C30 21 29 23 27 23 L21 23" />
+        <path d="M25 27 L20 23 L25 19" />
+        <path d="M15 23 L9 23 C7 23 6 21 7 19 L11 12" />
+        <path d="M6 14 L11 12 L13 17" />
+      </g>
+
+      <g transform="translate(152, 30)" fill="none" stroke="#3B9A6E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.18">
+        <path d="M8 32 C8 14 22 6 36 6 C36 20 28 34 10 34 Z" />
+        <path d="M6 36 C13 28 22 20 32 10" />
+        <path d="M18 24 L24 24" />
+        <path d="M23 18 L23 12" />
+      </g>
+
+      <g transform="translate(102, 102)" fill="none" stroke="#1E6045" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.15">
+        <path d="M6 10 L30 10" />
+        <path d="M13 10 L14 6 L22 6 L23 10" />
+        <path d="M8 10 L10 32 C10 33.5 11.2 34.5 12.5 34.5 L23.5 34.5 C24.8 34.5 26 33.5 26 32 L28 10" />
+        <line x1="14" y1="16" x2="14" y2="28" />
+        <line x1="18" y1="16" x2="18" y2="28" />
+        <line x1="22" y1="16" x2="22" y2="28" />
+      </g>
+
+      <g transform="translate(38, 152) rotate(-20 18 20)" fill="none" stroke="#2A8568" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.16">
+        <rect x="14" y="2" width="8" height="4" rx="1" />
+        <path d="M13 6 L23 6 L25 12 L25 32 C25 34 23.5 35 21.5 35 L14.5 35 C12.5 35 11 34 11 32 L11 12 Z" />
+        <line x1="11" y1="18" x2="25" y2="18" />
+        <line x1="11" y1="25" x2="25" y2="25" />
+      </g>
+
+      <g transform="translate(156, 154)" fill="none" stroke="#2E7D5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.17">
+        <path d="M18 34 L18 16" />
+        <path d="M18 22 C10 22 6 16 6 10 C12 10 18 14 18 22 Z" />
+        <path d="M18 18 C26 18 30 12 30 6 C24 6 18 10 18 18 Z" />
+        <path d="M10 34 L26 34" />
+      </g>
+
+      <circle cx="115" cy="36" r="3" fill="#4CAF80" opacity="0.18" />
+      <circle cx="32" cy="112" r="2.5" fill="#2E7D5B" opacity="0.16" />
+      <circle cx="206" cy="116" r="3.5" fill="#4CAF80" opacity="0.16" />
+      <circle cx="118" cy="206" r="2.5" fill="#2E7D5B" opacity="0.18" />
+      <circle cx="84" cy="76" r="2" fill="#66BB92" opacity="0.22" />
+      <circle cx="164" cy="84" r="2" fill="#66BB92" opacity="0.22" />
+      <circle cx="82" cy="166" r="2" fill="#66BB92" opacity="0.22" />
+      <circle cx="196" cy="202" r="2" fill="#66BB92" opacity="0.22" />
+    </pattern>
+  </defs>
+
+  <rect width="100%" height="100%" fill="url(#eco-waste-pattern)" />
+</svg>
