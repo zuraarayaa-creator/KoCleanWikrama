@@ -458,7 +458,7 @@
                 },
                 options: {
                     responsive: true,
-                    maintainAspectRatio: false,
+                    maintainAspectRatio: true,
                     cutout: '62%',
                     plugins: {
                         legend: {

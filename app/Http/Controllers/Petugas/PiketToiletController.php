@@ -270,6 +270,8 @@ class PiketToiletController extends Controller
     public function index(Request $request)
     {
         $tanggal = $request->input('tanggal') ?: now()->toDateString();
+        $tanggalFilter = $request->filled('tanggal') ? trim((string) $request->input('tanggal')) : null;
+        $search = trim((string) $request->input('search', ''));
 
         $lokasis = Schema::hasTable('lokasi_toilet')
             ? DB::table('lokasi_toilet')->orderBy('nama_lokasi', 'asc')->get()
@@ -414,26 +416,34 @@ class PiketToiletController extends Controller
             });
         }
 
+        if ($tanggalFilter !== null && $tanggalFilter !== '') {
+            $pikets = $pikets->filter(function ($row) use ($tanggalFilter) {
+                return substr((string) ($row->tanggal ?? ''), 0, 10) === $tanggalFilter;
+            })->values();
+        }
+
         $totalLokasi = $lokasis->count();
+        $sudahDibersihkan = $pikets->count();
 
-        $piketsTanggalIni = $pikets->filter(function ($p) use ($tanggal) {
-            $tglRow = substr((string) ($p->tanggal ?? ''), 0, 10);
-            return $tglRow === $tanggal;
-        });
-        $sumberHitung = $piketsTanggalIni->isNotEmpty() ? $piketsTanggalIni : $pikets;
+        if ($search !== '') {
+            $needle = mb_strtolower($search);
+            $pikets = $pikets->filter(function ($row) use ($needle) {
+                $haystack = mb_strtolower(implode(' ', [
+                    $row->petugas->nama_petugas ?? '',
+                    $row->petugas->rombel->nama_rombel ?? '',
+                    $row->lokasi->nama_lokasi ?? '',
+                    $row->status ?? '',
+                    $row->nama_murid ?? '',
+                    $row->keterangan ?? '',
+                ]));
 
-        $sudahDibersihkan = $sumberHitung->filter(function ($p) {
-            $st = strtolower(trim((string) ($p->status ?? '')));
-            if (in_array($st, ['baik', 'cukup', 'kurang'], true)) {
-                return true;
-            }
-            $petugas = strtolower(trim((string) ($p->petugas->nama_petugas ?? '')));
-            $murid = strtolower(trim((string) ($p->nama_murid ?? '')));
-            return ($petugas !== '' && $petugas !== 'isi') || ($murid !== '' && $murid !== 'isi');
-        })->count();
+                return str_contains($haystack, $needle);
+            })->values();
+        }
 
         return view('petugas.piket.index', compact(
             'tanggal',
+            'search',
             'totalLokasi',
             'sudahDibersihkan',
             'pikets',
@@ -550,77 +560,73 @@ class PiketToiletController extends Controller
             ->with('success', 'Data piket toilet berhasil disimpan.');
     }
 
-    public function updatePiket(Request $request, $id)
+    public function updatePiket(Request $request,$id)
     {
-        $table = $this->resolvePiketTable();
-        $pk = $table ? $this->resolvePk($table, ['id_piket', 'id_piket_toilet', 'id']) : null;
+        $table =$this->resolvePiketTable();
+        $pk =$table ? $this->resolvePk($table, ['id_piket', 'id_piket_toilet', 'id']) : null;
         if (!$table || !$pk) {
             return back()->with('error', 'Data piket toilet tidak dapat diperbarui.');
         }
 
-        $existing = DB::table($table)->where($pk, $id)->first();
+        $existing = DB::table($table)->where($pk,$id)->first();
         if (!$existing) {
             return back()->with('error', 'Data piket tidak ditemukan.');
         }
 
-        $rombels = $this->getPplgKelas10Rombels();
-        $actorId = $this->resolveActorId();
-        $payload = [];
+        $rombels = $this->getPplgKelas10Rombels();$actorId = $this->resolveActorId();$payload = [];
 
         if ($request->filled('tanggal') && Schema::hasColumn($table, 'tanggal')) {
-            $payload['tanggal'] = $request->input('tanggal');
+            $payload['tanggal'] =$request->input('tanggal');
         }
 
-        if ($request->filled('status') && Schema::hasColumn($table, 'status')) {
-            $payload['status'] = $this->normalizeStatus($request->input('status'));
+        if ($request->filled('status') && Schema::hasColumn($table, 'status')) {$payload['status'] = $this->normalizeStatus($request->input('status'));
         }
 
         if ($request->filled('id_lokasi') && Schema::hasColumn($table, 'id_lokasi')) {
-            $payload['id_lokasi'] = (int) $request->input('id_lokasi');
+            $payload['id_lokasi'] = (int)$request->input('id_lokasi');
         }
 
-        $prevPetugas = $existing->nama_petugas ?? '';
-        $prevMurid = $existing->nama_murid ?? '';
-        $prevRombelId = $existing->id_rombel ?? null;
-        $prevRombelName = $existing->nama_rombel ?? '';
+        $prevPetugas =$existing->nama_petugas ?? '';
+        $prevMurid =$existing->nama_murid ?? '';
+        $prevRombelId =$existing->id_rombel ?? null;
+        $prevRombelName =$existing->nama_rombel ?? '';
 
         $decodedPrev = json_decode((string) ($existing->keterangan ?? $existing->catatan ?? ''), true);
-        if (json_last_error() === JSON_ERROR_NONE && is_array($decodedPrev)) {
-            $prevPetugas = $decodedPrev['nama_petugas'] ?? $prevPetugas;
+        if (json_last_error() === JSON_ERROR_NONE && is_array($decodedPrev)) {$prevPetugas = $decodedPrev['nama_petugas'] ?? $prevPetugas;
             $prevMurid = $decodedPrev['nama_murid'] ?? $prevMurid;
             $prevRombelId = $decodedPrev['id_rombel'] ?? $prevRombelId;
             $prevRombelName = $decodedPrev['nama_rombel'] ?? $prevRombelName;
         }
 
-        $rombelInput = $request->filled('id_rombel') ? $request->input('id_rombel') : $prevRombelId;
-        $matchedRombel = $rombels->firstWhere('id_rombel', $rombelInput) ?? $rombels->firstWhere('id', $rombelInput);
-        $namaRombelFinal = $matchedRombel->nama_rombel ?? ($prevRombelName !== '' ? $prevRombelName : 'PPLG X-1');
+        $rombelInput =$request->filled('id_rombel') ? $request->input('id_rombel') :$prevRombelId;
+        $matchedRombel = $rombels->firstWhere('id_rombel',$rombelInput) ?? $rombels->firstWhere('id',$rombelInput);
+        $namaRombelFinal =$matchedRombel->nama_rombel ?? ($prevRombelName !== '' ?$prevRombelName : 'PPLG X-1');
 
         if ($request->filled('id_rombel') && Schema::hasColumn($table, 'id_rombel')) {
-            $payload['id_rombel'] = is_numeric($rombelInput) ? (int) $rombelInput : $this->resolveDefaultRombelId();
+            $payload['id_rombel'] = is_numeric($rombelInput) ? (int) $rombelInput :$this->resolveDefaultRombelId();
         }
 
         if ($namaRombelFinal !== '' && Schema::hasColumn($table, 'nama_rombel')) {
-            $payload['nama_rombel'] = $namaRombelFinal;
+            $payload['nama_rombel'] =$namaRombelFinal;
         }
 
-        $namaPetugas = $request->has('nama_petugas')
+        $namaPetugas =$request->has('nama_petugas')
             ? trim((string) $request->input('nama_petugas'))
             : $prevPetugas;
 
-        $namaMurid = $request->has('nama_murid')
-            ? $this->normalizeLines((string) $request->input('nama_murid'))
+        $namaMurid =$request->has('nama_murid')
+            ? $this->normalizeLines((string)$request->input('nama_murid'))
             : $prevMurid;
 
         if ($request->has('nama_petugas') && Schema::hasColumn($table, 'nama_petugas')) {
-            $payload['nama_petugas'] = $namaPetugas;
+            $payload['nama_petugas'] =$namaPetugas;
         }
 
         if ($request->has('nama_murid')) {
             if (Schema::hasColumn($table, 'nama_murid')) {
-                $payload['nama_murid'] = $namaMurid;
+                $payload['nama_murid'] =$namaMurid;
             } elseif (Schema::hasColumn($table, 'nama_siswa')) {
-                $payload['nama_siswa'] = $namaMurid;
+                $payload['nama_siswa'] =$namaMurid;
             }
         }
 
@@ -632,16 +638,15 @@ class PiketToiletController extends Controller
         ], JSON_UNESCAPED_UNICODE);
 
         if (Schema::hasColumn($table, 'keterangan')) {
-            $payload['keterangan'] = $encodedMeta;
+            $payload['keterangan'] =$encodedMeta;
         } elseif (Schema::hasColumn($table, 'catatan')) {
-            $payload['catatan'] = $encodedMeta;
+            $payload['catatan'] =$encodedMeta;
         }
 
         if (Schema::hasColumn($table, 'updated_by')) {
-            $payload['updated_by'] = $actorId;
+            $payload['updated_by'] =$actorId;
         }
-        if (Schema::hasColumn($table, 'updated_at')) {
-            $payload['updated_at'] = now();
+        if (Schema::hasColumn($table, 'updated_at')) {$payload['updated_at'] = now();
         }
 
         if (!empty($payload)) {
@@ -654,10 +659,10 @@ class PiketToiletController extends Controller
 
     public function destroy($id)
     {
-        $table = $this->resolvePiketTable();
-        $pk = $table ? $this->resolvePk($table, ['id_piket', 'id_piket_toilet', 'id']) : null;
-        if ($table && $pk) {
-            DB::table($table)->where($pk, $id)->delete();
+        $table =$this->resolvePiketTable();
+        $pk =$table ? $this->resolvePk($table, ['id_piket', 'id_piket_toilet', 'id']) : null;
+        if ($table &&$pk) {
+            DB::table($table)->where($pk,$id)->delete();
         }
 
         return redirect()->route('petugas.piket.index')
@@ -666,7 +671,7 @@ class PiketToiletController extends Controller
 
     public function storeInventaris(Request $request)
     {
-        $validated = $request->validate([
+        $validated =$request->validate([
             'nama_lokasi'  => ['required', 'string', 'max:255'],
             'nama_barang'  => ['required', 'string', 'max:255'],
             'kondisi'      => ['required', 'string', 'max:50'],
@@ -676,14 +681,13 @@ class PiketToiletController extends Controller
             'keterangan'   => ['nullable', 'string'],
         ]);
 
-        $table = $this->resolveInventarisTable();
+        $table =$this->resolveInventarisTable();
         if (!$table) {
             return back()->with('error', 'Tabel inventaris_toilet tidak ditemukan.');
         }
 
-        $actorId = $this->resolveActorId();
-        $lokasiId = $this->resolveOrCreateLokasiId($validated['nama_lokasi']);
-        $barangId = $this->resolveOrCreateBarangId($validated['nama_barang']);
+        $actorId =$this->resolveActorId();
+        $lokasiId =$this->resolveOrCreateLokasiId($validated['nama_lokasi']);$barangId = $this->resolveOrCreateBarangId($validated['nama_barang']);
 
         $metaKet = json_encode([
             'petugas' => trim((string) ($validated['petugas_text'] ?? 'Petugas')),
@@ -691,48 +695,46 @@ class PiketToiletController extends Controller
         ], JSON_UNESCAPED_UNICODE);
 
         $payload = [];
-        if (Schema::hasColumn($table, 'id_lokasi') && $lokasiId) {
-            $payload['id_lokasi'] = $lokasiId;
+        if (Schema::hasColumn($table, 'id_lokasi') &&$lokasiId) {
+            $payload['id_lokasi'] =$lokasiId;
         }
         if (Schema::hasColumn($table, 'nama_lokasi')) {
             $payload['nama_lokasi'] = trim($validated['nama_lokasi']);
         }
-        if (Schema::hasColumn($table, 'id_barang') && $barangId) {
-            $payload['id_barang'] = $barangId;
+        if (Schema::hasColumn($table, 'id_barang') &&$barangId) {
+            $payload['id_barang'] =$barangId;
         }
         if (Schema::hasColumn($table, 'nama_barang')) {
             $payload['nama_barang'] = trim($validated['nama_barang']);
         }
         if (Schema::hasColumn($table, 'jumlah')) {
-            $payload['jumlah'] = (int) $validated['jumlah'];
+            $payload['jumlah'] = (int)$validated['jumlah'];
         }
         if (Schema::hasColumn($table, 'kondisi')) {
-            $payload['kondisi'] = $validated['kondisi'];
+            $payload['kondisi'] =$validated['kondisi'];
         }
         if (Schema::hasColumn($table, 'tanggal_cek')) {
-            $payload['tanggal_cek'] = $validated['tanggal_cek'];
+            $payload['tanggal_cek'] =$validated['tanggal_cek'];
         } elseif (Schema::hasColumn($table, 'tanggal')) {
-            $payload['tanggal'] = $validated['tanggal_cek'];
+            $payload['tanggal'] =$validated['tanggal_cek'];
         }
         if (Schema::hasColumn($table, 'keterangan')) {
-            $payload['keterangan'] = $metaKet;
+            $payload['keterangan'] =$metaKet;
         } elseif (Schema::hasColumn($table, 'catatan')) {
-            $payload['catatan'] = $metaKet;
+            $payload['catatan'] =$metaKet;
         }
         if (Schema::hasColumn($table, 'id_user')) {
-            $payload['id_user'] = $actorId;
+            $payload['id_user'] =$actorId;
         }
         if (Schema::hasColumn($table, 'created_by')) {
-            $payload['created_by'] = $actorId;
+            $payload['created_by'] =$actorId;
         }
         if (Schema::hasColumn($table, 'updated_by')) {
-            $payload['updated_by'] = $actorId;
+            $payload['updated_by'] =$actorId;
         }
-        if (Schema::hasColumn($table, 'created_at')) {
-            $payload['created_at'] = now();
+        if (Schema::hasColumn($table, 'created_at')) {$payload['created_at'] = now();
         }
-        if (Schema::hasColumn($table, 'updated_at')) {
-            $payload['updated_at'] = now();
+        if (Schema::hasColumn($table, 'updated_at')) {$payload['updated_at'] = now();
         }
 
         DB::table($table)->insert($payload);
@@ -741,9 +743,9 @@ class PiketToiletController extends Controller
             ->with('success', 'Data inventaris toilet berhasil disimpan.');
     }
 
-    public function updateInventaris(Request $request, $id)
+    public function updateInventaris(Request $request,$id)
     {
-        $validated = $request->validate([
+        $validated =$request->validate([
             'nama_lokasi'  => ['required', 'string', 'max:255'],
             'nama_barang'  => ['required', 'string', 'max:255'],
             'kondisi'      => ['required', 'string', 'max:50'],
@@ -753,15 +755,14 @@ class PiketToiletController extends Controller
             'keterangan'   => ['nullable', 'string'],
         ]);
 
-        $table = $this->resolveInventarisTable();
-        $pk = $table ? $this->resolvePk($table, ['id_inventaris', 'id']) : null;
+        $table =$this->resolveInventarisTable();
+        $pk =$table ? $this->resolvePk($table, ['id_inventaris', 'id']) : null;
         if (!$table || !$pk) {
             return back()->with('error', 'Data inventaris tidak dapat diperbarui.');
         }
 
-        $actorId = $this->resolveActorId();
-        $lokasiId = $this->resolveOrCreateLokasiId($validated['nama_lokasi']);
-        $barangId = $this->resolveOrCreateBarangId($validated['nama_barang']);
+        $actorId =$this->resolveActorId();
+        $lokasiId =$this->resolveOrCreateLokasiId($validated['nama_lokasi']);$barangId = $this->resolveOrCreateBarangId($validated['nama_barang']);
 
         $metaKet = json_encode([
             'petugas' => trim((string) ($validated['petugas_text'] ?? 'Petugas')),
@@ -769,39 +770,38 @@ class PiketToiletController extends Controller
         ], JSON_UNESCAPED_UNICODE);
 
         $payload = [];
-        if (Schema::hasColumn($table, 'id_lokasi') && $lokasiId) {
-            $payload['id_lokasi'] = $lokasiId;
+        if (Schema::hasColumn($table, 'id_lokasi') &&$lokasiId) {
+            $payload['id_lokasi'] =$lokasiId;
         }
         if (Schema::hasColumn($table, 'nama_lokasi')) {
             $payload['nama_lokasi'] = trim($validated['nama_lokasi']);
         }
-        if (Schema::hasColumn($table, 'id_barang') && $barangId) {
-            $payload['id_barang'] = $barangId;
+        if (Schema::hasColumn($table, 'id_barang') &&$barangId) {
+            $payload['id_barang'] =$barangId;
         }
         if (Schema::hasColumn($table, 'nama_barang')) {
             $payload['nama_barang'] = trim($validated['nama_barang']);
         }
         if (Schema::hasColumn($table, 'jumlah')) {
-            $payload['jumlah'] = (int) $validated['jumlah'];
+            $payload['jumlah'] = (int)$validated['jumlah'];
         }
         if (Schema::hasColumn($table, 'kondisi')) {
-            $payload['kondisi'] = $validated['kondisi'];
+            $payload['kondisi'] =$validated['kondisi'];
         }
         if (Schema::hasColumn($table, 'tanggal_cek')) {
-            $payload['tanggal_cek'] = $validated['tanggal_cek'];
+            $payload['tanggal_cek'] =$validated['tanggal_cek'];
         } elseif (Schema::hasColumn($table, 'tanggal')) {
-            $payload['tanggal'] = $validated['tanggal_cek'];
+            $payload['tanggal'] =$validated['tanggal_cek'];
         }
         if (Schema::hasColumn($table, 'keterangan')) {
-            $payload['keterangan'] = $metaKet;
+            $payload['keterangan'] =$metaKet;
         } elseif (Schema::hasColumn($table, 'catatan')) {
-            $payload['catatan'] = $metaKet;
+            $payload['catatan'] =$metaKet;
         }
         if (Schema::hasColumn($table, 'updated_by')) {
-            $payload['updated_by'] = $actorId;
+            $payload['updated_by'] =$actorId;
         }
-        if (Schema::hasColumn($table, 'updated_at')) {
-            $payload['updated_at'] = now();
+        if (Schema::hasColumn($table, 'updated_at')) {$payload['updated_at'] = now();
         }
 
         DB::table($table)->where($pk, $id)->update($payload);
@@ -812,10 +812,10 @@ class PiketToiletController extends Controller
 
     public function destroyInventaris($id)
     {
-        $table = $this->resolveInventarisTable();
-        $pk = $table ? $this->resolvePk($table, ['id_inventaris', 'id']) : null;
-        if ($table && $pk) {
-            DB::table($table)->where($pk, $id)->delete();
+        $table =$this->resolveInventarisTable();
+        $pk =$table ? $this->resolvePk($table, ['id_inventaris', 'id']) : null;
+        if ($table &&$pk) {
+            DB::table($table)->where($pk,$id)->delete();
         }
 
         return redirect()->route('petugas.piket.index')

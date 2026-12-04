@@ -1,14 +1,15 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\Admin\RekapKehadiranController;
 use App\Http\Controllers\Admin\DokumentasiController;
 use App\Http\Controllers\Admin\PiketToiletController;
+use App\Http\Controllers\Admin\RekapKehadiranController;
+use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Petugas\DataSampahController;
-use App\Http\Controllers\Petugas\KokurikulerController;
 use App\Http\Controllers\Petugas\DokumentasiController as PetugasDokumentasiController;
+use App\Http\Controllers\Petugas\KokurikulerController;
 use App\Http\Controllers\Petugas\PiketToiletController as PetugasPiketToiletController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('login'));
 
@@ -19,7 +20,11 @@ Route::post('/register', [AuthController::class, 'register'])->name('register.po
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/dashboard', fn () => view('admin.dashboard'))->name('dashboard');
+    Route::get('/dashboard', function (DataSampahController $dataSampahController) {
+        $data = $dataSampahController->index(request())->getData();
+
+        return view('admin.dashboard', $data);
+    })->name('dashboard');
 
     Route::get('/kehadiran', [RekapKehadiranController::class, 'index'])->name('kehadiran.index');
     Route::patch('/kehadiran/{id}/konfirmasi', [RekapKehadiranController::class, 'toggleKonfirmasi'])->name('kehadiran.konfirmasi');
@@ -33,10 +38,16 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/piket-toilet', [PiketToiletController::class, 'index'])->name('piket.index');
     Route::patch('/piket-toilet/{id}/status', [PiketToiletController::class, 'updateStatus'])->name('piket.status');
     Route::get('/piket-toilet/export', [PiketToiletController::class, 'export'])->name('piket.export');
+
+    Route::get('/users', [AdminUserController::class, 'index'])->name('users.index');
+    Route::post('/users/import', [AdminUserController::class, 'import'])->name('users.import');
+    Route::get('/users/template', [AdminUserController::class, 'downloadTemplate'])->name('users.template');
+    Route::get('/users/export', [AdminUserController::class, 'export'])->name('users.export');
+    Route::patch('/users/{id}/reset-password', [AdminUserController::class, 'resetPassword'])->name('users.reset-password');
+    Route::delete('/users/{id}', [AdminUserController::class, 'destroy'])->name('users.destroy');
 });
 
 Route::middleware(['auth', 'role:petugas'])->prefix('petugas')->name('petugas.')->group(function () {
-    // Halaman pertama kali muncul di area petugas = Data Sampah & Grafik
     Route::get('/', fn () => redirect()->route('petugas.sampah.index'))->name('dashboard');
 
     Route::get('/sampah', [DataSampahController::class, 'index'])->name('sampah.index');
@@ -63,6 +74,6 @@ Route::middleware(['auth', 'role:petugas'])->prefix('petugas')->name('petugas.')
     Route::delete('/piket-toilet/{id}', [PetugasPiketToiletController::class, 'destroy'])->name('piket.destroy');
 
     Route::post('/inventaris', [PetugasPiketToiletController::class, 'storeInventaris'])->name('inventaris.store');
-    Route::put('/inventaris/{id}', [PetugasPiketToiletControllerController::class, 'updateInventaris'])->name('inventaris.update');
+    Route::put('/inventaris/{id}', [PetugasPiketToiletController::class, 'updateInventaris'])->name('inventaris.update');
     Route::delete('/inventaris/{id}', [PetugasPiketToiletController::class, 'destroyInventaris'])->name('inventaris.destroy');
 });

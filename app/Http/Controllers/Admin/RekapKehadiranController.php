@@ -12,8 +12,11 @@ class RekapKehadiranController extends Controller
 {
     public function index(Request $request)
     {
-        $tanggalFilter = $request->input('tanggal', '');
+        $tanggalFilter = trim((string) $request->input('tanggal', ''));
+        $searchKebersihan = trim((string) $request->input('search_kebersihan', $request->input('search', '')));
+        $searchJagaPiket = trim((string) $request->input('search_jaga_piket', $request->input('search', '')));
         $kebersihanList = collect();
+        $jagaPiketList = collect();
 
         $controllerCandidates = [
             \App\Http\Controllers\Petugas\KokurikulerController::class,
@@ -31,15 +34,17 @@ class RekapKehadiranController extends Controller
                 $response = app($controllerClass)->index($request);
                 if (method_exists($response, 'getData')) {
                     $data = $response->getData();
-                    $candidateList = collect(
+                    $candidateKebersihan = collect(
                         $data['kebersihanList']
                         ?? $data['kehadiranList']
                         ?? $data['data']
                         ?? []
                     );
+                    $candidateJagaPiket = collect($data['jagaPiketList'] ?? []);
 
-                    if ($candidateList->isNotEmpty()) {
-                        $kebersihanList = $candidateList;
+                    if ($candidateKebersihan->isNotEmpty() || $candidateJagaPiket->isNotEmpty()) {
+                        $kebersihanList = $candidateKebersihan;
+                        $jagaPiketList = $candidateJagaPiket;
                         break;
                     }
                 }
@@ -48,7 +53,7 @@ class RekapKehadiranController extends Controller
             }
         }
 
-        if ($kebersihanList->isEmpty() && Schema::hasTable('kehadiran')) {
+        if ($kebersihanList->isEmpty() && $jagaPiketList->isEmpty() && Schema::hasTable('kehadiran')) {
             $pk = Schema::hasColumn('kehadiran', 'id_kehadiran')
                 ? 'id_kehadiran'
                 : (Schema::hasColumn('kehadiran', 'id') ? 'id' : null);
@@ -60,17 +65,38 @@ class RekapKehadiranController extends Controller
             if ($pk) {
                 $query->orderByDesc($pk);
             }
-            $kebersihanList = collect($query->get());
+            $allRows = collect($query->get());
+            $kebersihanList = $allRows->filter(
+                fn ($row) => !str_contains(strtolower((string) (data_get($row, 'kegiatan') ?? '')), 'piket')
+            )->values();
+            $jagaPiketList = $allRows->filter(
+                fn ($row) => str_contains(strtolower((string) (data_get($row, 'kegiatan') ?? '')), 'piket')
+            )->values();
         }
 
-        if ($tanggalFilter !== '' && $kebersihanList->isNotEmpty()) {
-            $kebersihanList = $kebersihanList->filter(function ($row) use ($tanggalFilter) {
+        $kebersihanList = $this->normalizeRows($kebersihanList, $tanggalFilter, $searchKebersihan);
+        $jagaPiketList = $this->normalizeRows($jagaPiketList, $tanggalFilter, $searchJagaPiket);
+
+        return view('admin.kehadiran.index', compact(
+            'kebersihanList',
+            'jagaPiketList',
+            'tanggalFilter',
+            'searchKebersihan',
+            'searchJagaPiket'
+        ));
+    }
+
+    private function normalizeRows(\Illuminate\Support\Collection $rows, string $tanggalFilter, string $search): \Illuminate\Support\Collection
+    {
+        if ($tanggalFilter !== '' && $rows->isNotEmpty()) {
+            $rows = $rows->filter(function ($row) use ($tanggalFilter) {
                 $tgl = substr((string) (data_get($row, 'tanggal') ?? ''), 0, 10);
+
                 return $tgl === $tanggalFilter;
             })->values();
         }
 
-        $kebersihanList = collect($kebersihanList)->map(function ($row, $idx) {
+        $normalized = $rows->map(function ($row, $idx) {
             $rawKet = data_get($row, 'keterangan') ?? data_get($row, 'catatan') ?? '';
             $decodedKet = is_string($rawKet) ? json_decode($rawKet, true) : null;
             $jsonArr = (json_last_error() === JSON_ERROR_NONE && is_array($decodedKet)) ? $decodedKet : [];
@@ -111,6 +137,22 @@ class RekapKehadiranController extends Controller
             ];
         })->values();
 
-        return view('admin.kehadiran.index', compact('kebersihanList', 'tanggalFilter'));
+        if ($search !== '') {
+            $needle = mb_strtolower($search);
+            $normalized = $normalized->filter(function ($row) use ($needle) {
+                $haystack = mb_strtolower(implode(' ', [
+                    $row->nama_murid ?? '',
+                    $row->nama_petugas ?? '',
+                    $row->kegiatan ?? '',
+                    $row->status ?? '',
+                    $row->tanggal ?? '',
+                    $row->tanggal_format ?? '',
+                ]));
+
+                return str_contains($haystack, $needle);
+            })->values();
+        }
+
+        return $normalized;
     }
 }

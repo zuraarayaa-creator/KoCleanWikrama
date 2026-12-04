@@ -7,6 +7,8 @@
     $kehadiranList = $kehadiranList ?? collect();
     $kebersihanList = $kebersihanList ?? $kehadiranList;
     $jagaPiketList = $jagaPiketList ?? collect();
+    $searchKebersihan = $searchKebersihan ?? request('search_kebersihan', '');
+    $searchJagaPiket = $searchJagaPiket ?? request('search_jaga_piket', '');
 @endphp
 
 <div class="max-w-6xl w-full mx-auto px-4 sm:px-8 py-8 space-y-10 bg-[#F1FAF1]">
@@ -25,16 +27,43 @@
 
     <!-- Bagian Kebersihan & Petugas Kokurikuler -->
     <section class="space-y-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold text-[#154720]">Petugas Kokurikuler :</h1>
                 <p class="text-xs sm:text-sm text-gray-500 mt-1">Catatan kehadiran kebersihan &amp; kegiatan kokurikuler KOCLEAN.</p>
                 <p class="text-xl sm:text-2xl font-extrabold text-[#154720] mt-4">Kebersihan</p>
             </div>
-            <button type="button" onclick="bukaModalTambahKokurikuler('Kebersihan')"
-                class="px-4 py-2 rounded-xl bg-[#23C55E] hover:bg-[#1da850] text-white text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer mt-1">
-                + Tambah Data
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <form action="{{ route('petugas.kehadiran.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
+                    @if (!empty($searchJagaPiket))
+                        <input type="hidden" name="search_jaga_piket" value="{{ $searchJagaPiket }}">
+                    @endif
+                    <div class="relative w-56 sm:w-64">
+                        <span class="absolute inset-y-0 left-3 flex items-center text-gray-400 pointer-events-none">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
+                            </svg>
+                        </span>
+                        <input type="text" name="search_kebersihan" value="{{ $searchKebersihan }}" placeholder="Cari kebersihan..."
+                            class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-gray-300 text-xs font-medium text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#154720]">
+                    </div>
+                    <button type="submit"
+                        class="px-3.5 py-2 rounded-xl bg-[#18381E] hover:bg-[#122a16] text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        Cari
+                    </button>
+                    @if (!empty($searchKebersihan))
+                        <a href="{{ route('petugas.kehadiran.index', array_filter(['search_jaga_piket' => $searchJagaPiket])) }}"
+                            class="px-3 py-2 rounded-xl bg-white border border-gray-300 text-xs font-bold text-red-600 hover:bg-red-50 transition">
+                            Reset
+                        </a>
+                    @endif
+                </form>
+
+                <button type="button" onclick="bukaModalTambahKokurikuler('Kebersihan')"
+                    class="px-4 py-2 rounded-xl bg-[#23C55E] hover:bg-[#1da850] text-white text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer">
+                    + Tambah Data
+                </button>
+            </div>
         </div>
 
         <div class="bg-white border border-gray-300 rounded-md overflow-x-auto shadow-sm">
@@ -105,15 +134,42 @@
 
     <!-- Bagian Jaga Piket -->
     <section class="space-y-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
                 <h2 class="text-xl sm:text-2xl font-extrabold text-[#154720]">Jaga Piket :</h2>
                 <p class="text-xs sm:text-sm text-gray-500 mt-1">Daftar petugas jaga piket harian.</p>
             </div>
-            <button type="button" onclick="bukaModalTambahKokurikuler('Jaga Piket')"
-                class="px-4 py-2 rounded-xl bg-[#23C55E] hover:bg-[#1da850] text-white text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer mt-1">
-                + Tambah Jaga Piket
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <form action="{{ route('petugas.kehadiran.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
+                    @if (!empty($searchKebersihan))
+                        <input type="hidden" name="search_kebersihan" value="{{ $searchKebersihan }}">
+                    @endif
+                    <div class="relative w-56 sm:w-64">
+                        <span class="absolute inset-y-0 left-3 flex items-center text-gray-400 pointer-events-none">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
+                            </svg>
+                        </span>
+                        <input type="text" name="search_jaga_piket" value="{{ $searchJagaPiket }}" placeholder="Cari jaga piket..."
+                            class="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-gray-300 text-xs font-medium text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#154720]">
+                    </div>
+                    <button type="submit"
+                        class="px-3.5 py-2 rounded-xl bg-[#18381E] hover:bg-[#122a16] text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                        Cari
+                    </button>
+                    @if (!empty($searchJagaPiket))
+                        <a href="{{ route('petugas.kehadiran.index', array_filter(['search_kebersihan' => $searchKebersihan])) }}"
+                            class="px-3 py-2 rounded-xl bg-white border border-gray-300 text-xs font-bold text-red-600 hover:bg-red-50 transition">
+                            Reset
+                        </a>
+                    @endif
+                </form>
+
+                <button type="button" onclick="bukaModalTambahKokurikuler('Jaga Piket')"
+                    class="px-4 py-2 rounded-xl bg-[#23C55E] hover:bg-[#1da850] text-white text-xs font-bold shadow-sm transition active:scale-95 cursor-pointer">
+                    + Tambah Jaga Piket
+                </button>
+            </div>
         </div>
 
         <div class="bg-white border border-gray-300 rounded-md overflow-x-auto shadow-sm">
@@ -239,6 +295,8 @@
     </div>
 </div>
 
+
+
 <script>
 function bukaModalTambahKokurikuler(kegiatanDefault) {
     const modal = document.getElementById('modalKokurikuler');
@@ -261,7 +319,7 @@ function bukaModalEditKokurikuler(btn) {
     document.getElementById('modalKokurikulerTitle').textContent = 'Edit Data';
     form.action = "{{ url('/petugas/kehadiran') }}/" + id;
     document.getElementById('formKokurikulerMethod').value = 'PUT';
-    document.getElementById('kTanggal').value = btn.dataset.tanggal;
+    document.getElementById('kTanggal').value = btn.dataset.tanggal || '';
     document.getElementById('kStatus').value = btn.dataset.status || 'Hadir';
     document.getElementById('kNama').value = (btn.dataset.nama || '').trim();
     document.getElementById('kKegiatan').value = (btn.dataset.kegiatan || 'Kebersihan').trim();

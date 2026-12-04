@@ -11,6 +11,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -32,7 +33,7 @@
         </div>
 
         <!-- Menu Tengah -->
-        <nav class="flex flex-wrap items-center gap-8 md:gap-14 text-sm font-semibold">
+        <nav class="flex flex-wrap items-center gap-6 md:gap-10 text-sm font-semibold">
             <a href="{{ route('admin.dashboard') }}"
                class="hover:text-green-300 pb-1 {{ request()->routeIs('admin.dashboard') ? 'border-b-2 border-white' : '' }}">
                 Admin
@@ -48,6 +49,10 @@
             <a href="{{ route('admin.piket.index') }}"
                class="hover:text-green-300 pb-1 {{ request()->routeIs('admin.piket.*') ? 'border-b-2 border-white' : '' }}">
                 Data Piket Toilet
+            </a>
+            <a href="{{ route('admin.users.index') }}"
+               class="hover:text-green-300 pb-1 {{ request()->routeIs('admin.users.*') ? 'border-b-2 border-white' : '' }}">
+                Akun User
             </a>
         </nav>
 

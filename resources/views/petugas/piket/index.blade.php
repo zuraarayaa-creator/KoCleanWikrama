@@ -5,6 +5,7 @@
 @section('content')
 @php
     $tanggal = $tanggal ?? request('tanggal', now()->toDateString());
+    $search = $search ?? request('search', '');
     $totalLokasi = $totalLokasi ?? 0;
     $sudahDibersihkan = $sudahDibersihkan ?? ($piketSelesai ?? 0);
     $pikets = $pikets ?? ($piketList ?? collect());
@@ -57,16 +58,46 @@
             </div>
         </div>
 
-        <div class="flex items-center justify-end gap-3 pt-2">
-            <form action="{{ route('petugas.piket.index') }}" method="GET" class="flex items-center">
-                <input type="date" name="tanggal" value="{{ $tanggal }}" onchange="this.form.submit()"
-                    class="px-3.5 py-1.5 rounded-xl bg-white border border-gray-300 text-xs font-semibold text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#154720]">
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <form action="{{ route('petugas.piket.index') }}" method="GET" class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                @if (request()->filled('tanggal'))
+                    <input type="hidden" name="tanggal" value="{{ $tanggal }}">
+                @endif
+                <div class="relative flex-1 sm:w-72">
+                    <span class="absolute inset-y-0 left-3.5 flex items-center text-gray-400 pointer-events-none">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
+                        </svg>
+                    </span>
+                    <input type="text" name="search" value="{{ $search }}" placeholder="Cari petugas, rombel, lokasi, status, murid..."
+                        class="w-full pl-10 pr-4 py-2 rounded-xl bg-white border border-gray-300 text-xs font-medium text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#154720]">
+                </div>
+                <button type="submit"
+                    class="px-4 py-2 rounded-xl bg-[#18381E] hover:bg-[#122a16] text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                    Cari
+                </button>
+                @if (!empty($search) || request()->filled('tanggal'))
+                    <a href="{{ route('petugas.piket.index') }}"
+                        class="px-3 py-2 rounded-xl bg-white border border-gray-300 text-xs font-bold text-red-600 hover:bg-red-50 transition">
+                        Reset
+                    </a>
+                @endif
             </form>
 
-            <button type="button" onclick="bukaModalTambah()"
-                class="bg-[#23C55E] hover:bg-[#1da850] text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition">
-                + Tambah Kolom
-            </button>
+            <div class="flex items-center gap-3 ml-auto">
+                <form action="{{ route('petugas.piket.index') }}" method="GET" class="flex items-center">
+                    @if (!empty($search))
+                        <input type="hidden" name="search" value="{{ $search }}">
+                    @endif
+                    <input type="date" name="tanggal" value="{{ $tanggal }}" onchange="this.form.submit()"
+                        class="px-3.5 py-1.5 rounded-xl bg-white border border-gray-300 text-xs font-semibold text-gray-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#154720]">
+                </form>
+
+                <button type="button" onclick="bukaModalTambah()"
+                    class="bg-[#23C55E] hover:bg-[#1da850] text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm transition">
+                    + Tambah Kolom
+                </button>
+            </div>
         </div>
 
         <div class="bg-white rounded-xl shadow-sm border border-gray-400 overflow-hidden">

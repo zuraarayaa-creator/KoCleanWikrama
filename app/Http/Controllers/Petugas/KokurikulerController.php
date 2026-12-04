@@ -209,8 +209,12 @@ class KokurikulerController extends Controller
         return 1;
     }
 
-    public function index()
+    public function index(Request $request)
     {
+        $searchKebersihan = trim((string) $request->input('search_kebersihan', $request->input('search', '')));
+        $searchJagaPiket = trim((string) $request->input('search_jaga_piket', $request->input('search', '')));
+        $tanggalFilter = $request->filled('tanggal') ? trim((string) $request->input('tanggal')) : '';
+
         $table = $this->resolveKehadiranTable();
         $pk = $table ? $this->resolvePk($table) : null;
         [$siswaTbl, $siswaPk, $siswaNameCol] = $this->resolveSiswaTableAndCols();
@@ -270,6 +274,9 @@ class KokurikulerController extends Controller
             fn ($item) => str_contains(strtolower((string) $item->kegiatan), 'piket')
         )->values();
 
+        $kebersihanList = $this->filterKokurikulerList($kebersihanList, $tanggalFilter, $searchKebersihan);
+        $jagaPiketList = $this->filterKokurikulerList($jagaPiketList, $tanggalFilter, $searchJagaPiket);
+
         $rombelList = Schema::hasTable('rombel')
             ? DB::table('rombel')->orderBy('nama_rombel', 'asc')->get()
             : collect();
@@ -278,8 +285,42 @@ class KokurikulerController extends Controller
             'kehadiranList',
             'kebersihanList',
             'jagaPiketList',
-            'rombelList'
+            'rombelList',
+            'searchKebersihan',
+            'searchJagaPiket'
         ));
+    }
+
+    private function filterKokurikulerList(\Illuminate\Support\Collection $list, string $tanggalFilter, string $search): \Illuminate\Support\Collection
+    {
+        if ($tanggalFilter !== '') {
+            $list = $list->filter(function ($item) use ($tanggalFilter) {
+                return substr((string) ($item->tanggal ?? ''), 0, 10) === $tanggalFilter;
+            })->values();
+        }
+
+        if ($search !== '') {
+            $needle = mb_strtolower($search);
+            $list = $list->filter(function ($item) use ($needle) {
+                $tglFormatted = '';
+                try {
+                    $tglFormatted = \Carbon\Carbon::parse($item->tanggal)->format('d/m/y');
+                } catch (\Throwable $e) {
+                }
+
+                $haystack = mb_strtolower(implode(' ', [
+                    $item->nama_petugas ?? '',
+                    $item->kegiatan ?? '',
+                    $item->status ?? '',
+                    $item->tanggal ?? '',
+                    $tglFormatted,
+                ]));
+
+                return str_contains($haystack, $needle);
+            })->values();
+        }
+
+        return $list;
     }
 
     private function buildPayload(Request $request, string $table, bool $isCreate): array

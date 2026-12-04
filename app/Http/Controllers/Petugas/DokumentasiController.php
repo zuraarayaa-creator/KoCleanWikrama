@@ -27,8 +27,7 @@ class DokumentasiController extends Controller
                     });
             })
             ->orderBy('tanggal', 'desc')
-            ->latest()
-            ->get();
+            ->latest()->get();
 
         return view('petugas.dokumentasi.index', compact('dokumentasis', 'search'));
     }
